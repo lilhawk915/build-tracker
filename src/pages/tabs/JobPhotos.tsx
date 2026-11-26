@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Empty, FormModal } from '../../components/ui';
 import { store, useData } from '../../data';
 import { safeFileName } from '../../data/store';
-import { likelyStep, mapLink, shrinkPhoto, whereAmI, type Fix } from '../../data/photoPrep';
+import { likelyStep, mapLink, shrinkPhoto, whereAmI } from '../../data/photoPrep';
 import { niceDate } from '../../domain/rules';
 import type { Job, Photo } from '../../domain/types';
 import { Thumb } from './LogTab';
@@ -12,8 +12,8 @@ const dayOf = (iso: string) => (iso ? iso.slice(0, 10) : '');
 const timeOf = (iso: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
 
 /**
- * The job-site camera. Snap a batch on the phone (or pick from the library), tag it to a schedule step once,
- * and it uploads shrunk, time- and GPS-stamped. Below: every approved photo as a timeline, filterable by step,
+ * The job-site camera. One tap: shoot on the phone and it's saved, shrunk, time- and GPS-stamped, and tagged to
+ * the step the job is on. Tap the step name under a photo to change it. Below: every approved photo as a timeline, filterable by step,
  * with the office's "client sees this" switch.
  */
 export function JobPhotos({ job, photos }: { job: Job; photos: Photo[] }) {
@@ -21,15 +21,30 @@ export function JobPhotos({ job, photos }: { job: Job; photos: Photo[] }) {
   const office = me.role === 'admin' || me.role === 'staff';
   const steps = data.tasks.filter((t) => t.job_id === job.id).sort((a, b) => a.sort - b.sort);
   const stepName = (id: string | null) => steps.find((t) => t.id === id)?.name ?? '';
-  const [picked, setPicked] = useState<File[] | null>(null);
-  const fix = useRef<Promise<Fix | null> | null>(null);
+  const [moving, setMoving] = useState<Photo | null>(null);
   const [busy, setBusy] = useState('');
   const [filter, setFilter] = useState<string>('all');   // 'all' | 'client' | task id
 
-  const onPick = (list: FileList | null) => {
+  /** One tap: shoot, and it's saved. Tagged to the step the job is on now; tap the step name later to change it. */
+  const onPick = async (list: FileList | null) => {
     if (!list || !list.length) return;
-    fix.current = whereAmI();          // ask now, while they're still standing on site
-    setPicked(Array.from(list));
+    const files = Array.from(list);
+    const where = whereAmI();          // ask now, while they're still standing on site
+    const step = likelyStep(steps)?.id ?? null;
+    await run(async () => {
+      const fixd = await where;
+      for (let i = 0; i < files.length; i++) {
+        setBusy(files.length === 1 ? 'Saving photo...' : `Saving ${i + 1} of ${files.length}...`);
+        const f = await shrinkPhoto(files[i]);
+        const file_path = await store.upload(`${job.id}/${crypto.randomUUID()}-${safeFileName(f.name)}`, f);
+        await store.insert('photos', {
+          job_id: job.id, file_path, caption: '', task_id: step,
+          taken_at: new Date(files[i].lastModified || Date.now()).toISOString(),
+          lat: fixd?.lat ?? null, lng: fixd?.lng ?? null,
+        } as never);
+      }
+    }, files.length === 1 ? 'Photo saved.' : `${files.length} photos saved.`);
+    setBusy('');
   };
 
   const shown = photos.filter((p) => filter === 'all' || (filter === 'client' ? p.client_visible : p.task_id === filter));
@@ -47,17 +62,15 @@ export function JobPhotos({ job, photos }: { job: Job; photos: Photo[] }) {
     <section className="stack">
       <div className="row between">
         <h3>Photos ({photos.length})</h3>
-        <div className="row">
-          <label className="btn primary">
-            Take photos
-            <input type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
-          </label>
-          <label className="btn">
-            Upload
-            <input type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
-          </label>
-        </div>
+        <label className="btn primary" style={{ fontSize: 17, padding: '12px 18px' }}>
+          Take photos
+          <input type="file" accept="image/*" capture="environment" multiple hidden disabled={!!busy} onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
+        </label>
       </div>
+      <label className="small muted" style={{ cursor: 'pointer', alignSelf: 'flex-end' }}>
+        or add from your photos
+        <input type="file" accept="image/*,application/pdf" multiple hidden disabled={!!busy} onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
+      </label>
       {busy && <p className="muted small">{busy}</p>}
 
       {photos.length > 0 && (
@@ -81,7 +94,8 @@ export function JobPhotos({ job, photos }: { job: Job; photos: Photo[] }) {
                 <div className="review" key={p.id}>
                   <Thumb photo={p} />
                   <div className="small muted">
-                    {[stepName(p.task_id), timeOf(shotAt(p))].filter(Boolean).join(' · ')}
+                    <button className="linkish" onClick={() => setMoving(p)} title="Change the step">{stepName(p.task_id) || 'Pick a step'}</button>
+                    {timeOf(shotAt(p)) && <> · {timeOf(shotAt(p))}</>}
                     {p.lat != null && p.lng != null && <> · <a href={mapLink(p.lat, p.lng)} target="_blank" rel="noopener noreferrer">map</a></>}
                   </div>
                   {office && !/\.pdf$/i.test(p.file_path) && (
@@ -99,34 +113,15 @@ export function JobPhotos({ job, photos }: { job: Job; photos: Photo[] }) {
         ))
       )}
 
-      {picked && (
+      {moving && (
         <FormModal
-          title={picked.length === 1 ? 'Add 1 photo' : `Add ${picked.length} photos`}
-          submit="Upload"
-          intro={<p className="muted small">Shrunk before upload and stamped with the time and, if the phone allows it, where you are.</p>}
-          fields={[
-            { key: 'task_id', label: 'Step on the schedule', type: 'select', options: [{ value: '', label: 'None' }, ...steps.map((t) => ({ value: t.id, label: t.name }))] },
-            { key: 'caption', label: 'Caption (optional)' },
-          ]}
-          initial={{ task_id: likelyStep(steps)?.id ?? '', caption: '' }}
-          onClose={() => setPicked(null)}
-          onSave={async ({ task_id, caption }) => {
-            const files = picked;
-            const ok = await run(async () => {
-              const where = (await fix.current) ?? null;
-              for (let i = 0; i < files.length; i++) {
-                setBusy(`Uploading ${i + 1} of ${files.length}...`);
-                const f = await shrinkPhoto(files[i]);
-                const file_path = await store.upload(`${job.id}/${crypto.randomUUID()}-${safeFileName(f.name)}`, f);
-                await store.insert('photos', {
-                  job_id: job.id, file_path, caption: (caption as string) || '', task_id: (task_id as string) || null,
-                  taken_at: new Date(files[i].lastModified || Date.now()).toISOString(),
-                  lat: where?.lat ?? null, lng: where?.lng ?? null,
-                } as never);
-              }
-            }, files.length === 1 ? 'Photo added.' : `${files.length} photos added.`);
-            setBusy('');
-            if (ok) setPicked(null);
+          title="Which step is this photo?"
+          submit="Save"
+          fields={[{ key: 'task_id', label: 'Step', type: 'select', options: [{ value: '', label: 'None' }, ...steps.map((t) => ({ value: t.id, label: t.name }))] }]}
+          initial={{ task_id: moving.task_id ?? '' }}
+          onClose={() => setMoving(null)}
+          onSave={async ({ task_id }) => {
+            if (await run(() => store.update('photos', moving.id, { task_id: (task_id as string) || null }), 'Step changed.')) setMoving(null);
           }}
         />
       )}

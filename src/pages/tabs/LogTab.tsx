@@ -44,6 +44,7 @@ export function LogTab({ job }: { job: Job }) {
           <button className="btn primary" onClick={() => setAdding(true)}>Add a log entry</button>
         </div>
       </div>
+      <JobPhotos job={job} photos={photos} />
       {pending.length > 0 && (
         <section className="stack">
           <h3>Photos to review ({pending.length})</h3>
@@ -61,7 +62,6 @@ export function LogTab({ job }: { job: Job }) {
           </div>
         </section>
       )}
-      <JobPhotos job={job} photos={photos} />
       {rejected.length > 0 && (
         <details>
           <summary>Disapproved photos ({rejected.length})</summary>
