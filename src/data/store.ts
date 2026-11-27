@@ -1,4 +1,5 @@
 import type { Material, MaterialRequest, Profile, SubJob, TableName, Tables } from '../domain/types';
+import type { FridayDraft } from '../domain/fridayUpdate';
 
 export interface Store {
   mode: 'local' | 'supabase';
@@ -30,6 +31,8 @@ export interface Store {
   inviteUser(email: string): Promise<void>;
   myMaterialRequests(): Promise<MaterialRequest[]>;
   requestMaterial(job: string, name: string, quantity: string, neededBy: string | null, notes: string): Promise<void>;
+  /** Admin only: emails one approved Friday update to the client from Blake, then logs it. */
+  sendClientUpdate(draft: FridayDraft): Promise<void>;
   demoSwitch?(who: string): void;
   demoReset?(): void;
 }

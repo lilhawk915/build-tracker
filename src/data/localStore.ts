@@ -73,7 +73,7 @@ function visible<T extends TableName>(table: T, rows: Tables[T][]): Tables[T][] 
   }
   if (p.role === 'staff') {
     if (['vendor_contacts', 'auto_text_settings', 'auto_texts'].includes(table) && !p.can_view_contacts) return [];
-    if (['estimate_markups', 'estimate_versions', 'markup_defaults', 'invoices', 'leads', 'lead_appointments', 'invoice_payments'].includes(table)) return [];
+    if (['estimate_markups', 'estimate_versions', 'markup_defaults', 'invoices', 'leads', 'lead_appointments', 'invoice_payments', 'client_updates'].includes(table)) return [];
     if (table === 'profiles' && !p.can_view_contacts) return rows.filter((r) => (r as Profile).role !== 'sub');
     return rows;
   }
@@ -186,6 +186,10 @@ export const localStore: Store = {
       if (table === 'lead_appointments') {
         if (!row.appt_date) throw new Error('Pick a date for the appointment.');
         row.appt_time ??= null; row.place ??= ''; row.who ??= ''; row.notes ??= '';
+      }
+      if (table === 'client_updates') {
+        if ((db.client_updates ?? []).some((u) => u.job_id === row.job_id && u.week_of === row.week_of)) throw new Error("This week's update was already sent or skipped.");
+        row.to_email ??= ''; row.subject ??= ''; row.body_text ??= ''; row.photo_ids ??= []; row.acted_by ??= me().id; row.acted_at ??= new Date().toISOString();
       }
       if (table === 'invoice_payments') {
         if (!(Number(row.amount_cents) > 0)) throw new Error('A payment needs an amount above $0.');
@@ -362,6 +366,16 @@ export const localStore: Store = {
     return load().materials.filter((m) => m.requested_by === me().id).map(({ id, job_id, name, quantity, status, needed_by, expected_date, arrived_date, notes }) => ({ id, job_id, name, quantity, status, needed_by, expected_date, arrived_date, notes }));
   },
   async inviteUser() {},
+  async sendClientUpdate(d) {
+    // Demo: nothing is emailed, the update is only logged as sent.
+    if (me().role !== 'admin') throw new Error('Only an admin can send client updates.');
+    const db = load() as unknown as Record<string, Record<string, unknown>[]>;
+    db.client_updates ??= [];
+    if (db.client_updates.some((u) => u.job_id === d.job_id && u.week_of === d.week_of)) throw new Error("This week's update was already sent or skipped.");
+    db.client_updates.push({ id: crypto.randomUUID(), job_id: d.job_id, week_of: d.week_of, status: 'sent', to_email: d.to, subject: d.subject,
+      body_text: d.intro, photo_ids: d.photo_ids, acted_by: me().id, acted_at: new Date().toISOString() });
+    save();
+  },
   async confirmTask(id) {
     const db = load();
     const t = db.tasks.find((x) => x.id === id && x.vendor_id === me().vendor_id);

@@ -5,6 +5,7 @@ import { MainNav } from './components/MainNav';
 import { DataProvider, store, useData } from './data';
 import { canSeeContacts, type Profile } from './domain/types';
 import { AutoTextsPage } from './pages/AutoTextsPage';
+import { FridayUpdatesPage } from './pages/FridayUpdatesPage';
 import { CatalogPage } from './pages/estimates/CatalogPage';
 import { EstimatePage } from './pages/estimates/EstimatePage';
 import { EstimateSettingsPage } from './pages/estimates/EstimateSettingsPage';
@@ -89,6 +90,7 @@ function Shell({ me, onSignOut }: { me: Profile; onSignOut: () => void }) {
                 <Route path="/estimates/:estimateId" element={<EstimatePage />} />
                 <Route path="/invoices" element={me.role === 'admin' ? <InvoicesPage /> : <div className="alert">Invoices are for admins.</div>} />
                 <Route path="/invoices/:invoiceId" element={me.role === 'admin' ? <InvoicePage /> : <div className="alert">Invoices are for admins.</div>} />
+                <Route path="/updates" element={me.role === 'admin' ? <FridayUpdatesPage /> : <div className="alert">Client updates are for admins.</div>} />
                 <Route path="/next" element={<LookAheadPage />} />
                 <Route path="/week" element={<WeekPage />} />
                 <Route path="/calls" element={<CallsPage />} />

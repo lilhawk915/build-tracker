@@ -126,6 +126,13 @@ export function makeSupabaseStore(url: string, key: string): Store {
         throw new Error(detail?.error ?? 'The invite could not be sent. Try again from the Team page.');
       }
     },
+    async sendClientUpdate(draft) {
+      const { error, response } = await sb.functions.invoke('send-update', { body: draft }) as { error: Error | null; response?: Response };
+      if (error) {
+        const detail = await response?.clone().json().catch(() => null);
+        throw new Error(detail?.error ?? 'The update could not be sent. Try again.');
+      }
+    },
     async confirmTask(id) {
       check(await sb.rpc('confirm_task', { p_task: id }));
     },

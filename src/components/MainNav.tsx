@@ -20,7 +20,7 @@ export function navItems(me: Profile): { main: Item[]; more: Item[] } {
     more: [
       { to: '/week', label: 'Monday summary' },
       { to: '/calls', label: 'Call list' },
-      ...(admin ? [{ to: '/invoices', label: 'Invoices' }, { to: '/leads', label: 'Leads' }] : []),
+      ...(admin ? [{ to: '/updates', label: 'Friday updates' }, { to: '/invoices', label: 'Invoices' }, { to: '/leads', label: 'Leads' }] : []),
       ...(canSeeContacts(me) ? [{ to: '/texts', label: 'Auto texts' }] : []),
       ...(admin ? [{ to: '/team', label: 'Team' }] : []),
     ],

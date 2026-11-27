@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Empty, FormModal, HealthChip, money, Tape, TapeLegend, JobStatus } from '../components/ui';
 import { store, useData } from '../data';
+import { fridayUpdatesDue } from './FridayUpdatesPage';
 import { attention, type Attention } from '../domain/attention';
 import { ourShare, rollupJob } from '../domain/budget';
 import { todayIso } from '../domain/rules';
@@ -13,8 +14,9 @@ import { RentalFig } from './RentalFig';
 import { jobFields } from './jobFields';
 
 export function Today() {
-  const { data, run } = useData();
+  const { data, run, me } = useData();
   const nav = useNavigate();
+  const fridayDue = me.role === 'admin' ? fridayUpdatesDue(data.jobs, data.client_updates) : 0;
   const [adding, setAdding] = useState(false);
   const today = todayIso();
   const needs = attention(data, today, money);
@@ -79,6 +81,11 @@ export function Today() {
         <h1>Today</h1>
         <button className="btn primary" onClick={() => setAdding(true)}>Add a job</button>
       </div>
+      {fridayDue > 0 && (
+        <Link to="/updates" className="alert warn" style={{ display: 'block' }}>
+          <b>Friday updates: {fridayDue} ready to review.</b> Read each client's weekly email, then send it from Blake or skip it.
+        </Link>
+      )}
       <div className="today">
         <section className="stack" aria-label="Jobs">
           {open.length ? open.map(card) : <Empty>Add your first job to see its budget, schedule, and bills here.</Empty>}

@@ -1006,3 +1006,14 @@ describe('leads', () => {
     expect(await as(ADMIN, 'select * from public.lead_appointments where lead_id = $1', [l.id])).toHaveLength(0);
   });
 });
+
+describe('friday updates', () => {
+  it('only admins can see or log a client update', async () => {
+    await as(ADMIN, `insert into public.client_updates (job_id, week_of, status, to_email, subject) values ($1, '2026-11-23', 'skipped', 'c@x.com', 'Your home')`, [JOB]);
+    expect(await as(ADMIN, 'select * from public.client_updates')).toHaveLength(1);
+    expect(await as(STAFF, 'select * from public.client_updates')).toHaveLength(0);
+    expect(await as(SUB_A, 'select * from public.client_updates')).toHaveLength(0);
+    await expect(as(STAFF, `insert into public.client_updates (job_id, week_of, status) values ($1, '2026-11-30', 'sent')`, [JOB])).rejects.toThrow();
+    await expect(as(ADMIN, `insert into public.client_updates (job_id, week_of, status) values ($1, '2026-11-23', 'sent')`, [JOB])).rejects.toThrow();  // one per week
+  });
+});

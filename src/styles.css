@@ -401,3 +401,14 @@ tr.notincluded td:first-child { opacity: 1; }
 .watchlist .needs { margin-top: 6px; }
 @media (max-width: 860px) { .today > section[aria-label="Needs you"] { order: -1; } }
 .chip.done { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* Friday updates */
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 800px) { .grid3 { grid-template-columns: 1fr; } }
+.stack.tight { gap: 6px; }
+.row.wrap { flex-wrap: wrap; }
+.thumbpick { width: 120px; padding: 4px; border: 2px solid var(--line, #ccc); border-radius: 8px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 4px; align-items: center; font: inherit; font-size: 12px; }
+.thumbpick img { width: 100%; height: 80px; object-fit: cover; border-radius: 4px; }
+.thumbpick:not(.on) { opacity: .45; }
+.thumbpick.on { border-color: var(--ink, #222); }
+.mailpreview { width: 100%; height: 640px; border: 1px solid var(--line, #ccc); border-radius: 8px; background: #fff; }

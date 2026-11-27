@@ -23,7 +23,7 @@ export function seed(): DB {
   const db: DB = {
     vendors: [], profiles: [], team_invites: [], jobs: [], budget_lines: [], pos: [], bills: [], change_orders: [],
     draws: [], draw_lines: [], lien_waivers: [], tasks: [], daily_logs: [], photos: [], selections: [], documents: [], job_steps: [], step_checks: [], inspections: [], scope_items: [], materials: [], notifications: [], vendor_contacts: [], auto_texts: [],
-    estimates: [], estimate_markups: [], estimate_versions: [], expenses: [], invoices: [], leads: [], lead_appointments: [], invoice_payments: [],
+    estimates: [], estimate_markups: [], estimate_versions: [], expenses: [], invoices: [], leads: [], lead_appointments: [], invoice_payments: [], client_updates: [],
     catalog_items: seedCatalog().map(catalogToRow),
     company_settings: [{ id: 'main', name: 'Sample Builders', address: '', phone: '', email: '', license: '', logo_data_url: null, default_assumptions: defaultSettings().defaultAssumptions, default_validity_days: 30 }],
     markup_defaults: [{ id: 'main', sales_tax_pct: 0, contingency_pct: 0, overhead_pct: 0, profit_pct: 10 }],
@@ -51,6 +51,7 @@ export function seed(): DB {
     db.jobs.push({ id, name, address, job_type, status, sale_price_cents: sale * 100, loan_amount_cents: loan * 100, lender: 'Sample Lender', start_date: start, target_finish: finish, notes: '' });
   job('oak', 'Oak Ridge spec', '100 Sample Ridge Rd', 'spec', 'active', 485000, 300000, d(-50), d(110));
   job('maple', 'Maple Ct custom', '22 Sample Ct', 'client', 'active', 540000, 0, d(-25), d(130));
+  Object.assign(db.jobs[db.jobs.length - 1], { client_name: 'Sample Client', client_email: 'client@example.com' });   // gets a Friday update
   job('cedar', 'Cedar Lot 4', 'Lot 4, Sample Dr', 'spec', 'planning', 450000, 280000, d(21), d(200));
 
   const lineId: Record<string, Record<string, string>> = {};
