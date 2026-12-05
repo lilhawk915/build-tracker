@@ -112,12 +112,12 @@ export const safeName = (s: string) => s.replace(/[^a-zA-Z0-9 _-]+/g, '').trim()
 export function useQuotePdf() {
   const [busy, setBusy] = useState(false);
   const { say } = useData();
-  const download = async (mode: 'client' | 'internal', project: Project, catalog: CatalogItem[], settings: Settings, versionLabel?: string) => {
+  const download = async (mode: 'client' | 'internal' | 'bank', project: Project, catalog: CatalogItem[], settings: Settings, versionLabel?: string) => {
     setBusy(true);
     try {
       const { renderQuotePdf } = await import('./QuotePdf');
       const blob = await renderQuotePdf({ mode, project, catalog, settings, versionLabel });
-      const name = [safeName(project.clientName || project.address), versionLabel ? safeName(versionLabel) : null, mode === 'internal' ? 'INTERNAL' : 'quote'].filter(Boolean).join('_');
+      const name = [safeName(project.clientName || project.address), versionLabel ? safeName(versionLabel) : null, mode === 'internal' ? 'INTERNAL' : mode === 'bank' ? 'cost_breakdown_for_bank' : 'quote'].filter(Boolean).join('_');
       downloadFile(`${name}.pdf`, blob);
     } catch (e) {
       const msg = (e as Error).message;

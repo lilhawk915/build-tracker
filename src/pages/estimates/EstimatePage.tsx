@@ -145,6 +145,7 @@ export function EstimatePage() {
         <div className="row">
           <button className="btn" onClick={() => downloadFile(`${safeName(project.clientName || project.address)}_lines.csv`, new Blob([linesToCsv(priced.lines, priced.totals)], { type: 'text/csv' }))}>Download lines (CSV)</button>
           {isAdmin && <button className="btn" disabled={pdf.busy} onClick={() => pdf.download('internal', project, catalog, settings)}>Internal PDF</button>}
+          {isAdmin && <button className="btn" disabled={pdf.busy} title="Every section and line at its share of the client price, profit built in. For the bank." onClick={() => pdf.download('bank', project, catalog, settings)}>Bank PDF</button>}
           {isAdmin && <button className="btn primary" disabled={pdf.busy} onClick={() => pdf.download('client', project, catalog, settings)}>{pdf.busy ? 'Making PDF…' : 'Client quote PDF'}</button>}
         </div>
       </div>

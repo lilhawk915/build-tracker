@@ -3,7 +3,8 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from '@react
 import { validUntil } from './domain/house/defaults';
 import { priceProject } from './domain/pricing/resolve';
 import { DIVISIONS, type CatalogItem, type Project, type Settings } from './domain/types';
-export type QuoteMode = 'client' | 'internal';
+import { BankDocument } from './BankPdf';
+export type QuoteMode = 'client' | 'internal' | 'bank';
 
 // The PDF library expects Node's Buffer when reading images. Without it, logos are silently dropped.
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer ??= Buffer;
@@ -312,5 +313,6 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
 }
 
 export function renderQuotePdf(props: QuoteProps): Promise<Blob> {
+  if (props.mode === 'bank') return pdf(<BankDocument project={props.project} catalog={props.catalog} settings={props.settings} versionLabel={props.versionLabel} />).toBlob();
   return pdf(<QuoteDocument {...props} />).toBlob();
 }

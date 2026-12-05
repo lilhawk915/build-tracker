@@ -61,3 +61,30 @@ describe('optional and not-included lines', () => {
     if (process.env.QUOTE_PDF_OUT) writeFileSync(process.env.QUOTE_PDF_OUT.replace('.pdf', '-tags.pdf'), bytes);
   }, 30000);
 });
+
+describe('bank cost breakdown', () => {
+  it('spreads profit over the lines in whole dollars and adds up to the contract price', async () => {
+    const { wholeDollarLineAmounts } = await import('../src/estimator/domain/pricing/pricing');
+    expect(wholeDollarLineAmounts([{ material: 0, labor: 100 }, { material: 0, labor: 300 }], { salesTaxPct: 0 }, 500)).toEqual([125, 375]);
+    const three = wholeDollarLineAmounts([{ material: 1, labor: 0 }, { material: 1, labor: 0 }, { material: 1, labor: 0 }], { salesTaxPct: 0 }, 1000);
+    expect(three.every(Number.isInteger)).toBe(true);
+    expect(three.reduce((a, b) => a + b, 0)).toBe(1000);
+    expect(wholeDollarLineAmounts([{ material: 0, labor: 10 }, { material: 0, labor: 30 }], { salesTaxPct: 0 }, 100.5)).toEqual([25, 75.5]);
+    expect(wholeDollarLineAmounts([{ material: 0, labor: 0 }], { salesTaxPct: 0 }, 100)).toEqual([0]);
+  });
+  it('makes a PDF', async () => {
+    const project = rowsToProject({
+      kind: 'custom', status: 'draft', client_name: 'Sample Client', address: '100 Sample Rd', quote_date: '2026-12-05', notes: '', inputs: {},
+      line_edits: { a: { laborUnit: 31000, materialUnit: 0 }, b: { laborUnit: 0, materialUnit: 12000 } },
+      custom_lines: [
+        { key: 'a', qty: 1, name: 'Septic system', unit: 'lump sum', division: 'Site', catalogItemId: null },
+        { key: 'b', qty: 1, name: 'Kitchen', unit: 'allowance', division: 'Kitchen', catalogItemId: null },
+      ],
+      assumptions: 'Already done: framing.', validity_days: 30, job_id: null, deposit_pct: 0, number: 1008,
+    } as never, { estimate_id: 'x', sales_tax_pct: 0, contingency_pct: 0, overhead_pct: 0, profit_pct: 0, profit_amount: 10000 } as never);
+    const settings = rowsToSettings({ name: 'Sample Builders', address: '', phone: '', email: '', license: '', logo_data_url: null, default_assumptions: '', default_validity_days: 30 } as never, null);
+    const blob = await renderQuotePdf({ mode: 'bank', project, catalog: [], settings });
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    expect(bytes.subarray(0, 4).toString()).toBe('%PDF');
+  }, 30000);
+});

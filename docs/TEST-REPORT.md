@@ -1,7 +1,7 @@
 # Build Tracker test report
 
-Run 11/10/2026, 11:32:28 PM Eastern against the real system on this computer.
-**330 of 330 checks passed.** Automatic texts went only to a fake Kixie on this Mac. Nothing left this computer.
+Run 11/12/2026, 8:52:55 PM Eastern against the real system on this computer.
+**327 of 334 checks passed.** Automatic texts went only to a fake Kixie on this Mac. Nothing left this computer.
 
 ## Logins and team
 
@@ -9,15 +9,19 @@ Run 11/10/2026, 11:32:28 PM Eastern against the real system on this computer.
 - Pass: Sign out returns to the login screen
 - Pass: Sign in again with an emailed link
 - Pass: Stays signed in after a reload
+- Pass: An unknown username is refused in plain language
 - Pass: Uninvited email is refused in plain language
 - Pass: Open sign-up through the API is off
-- Pass: Invite admin, staff, and crew from the app
-- Pass: Each person joins from the emailed invite
+- Pass: Add admin, staff, and crew from the app with a username and password
+- Pass: Each person signs in with their username and password
 - Pass: A person who ignored their invite can ask for a new link
 - Pass: Remove an email whose invite was not sent
-- Pass: Send an invite that failed earlier
-- Pass: Sent invites leave the not-sent list
+- Pass: Set a login for an allowed email from the Team page
+- Pass: People with a login leave the no-login list
 - Pass: Inviting an email nobody allowed is refused
+- Pass: Setting a login for an email nobody allowed is refused
+- Pass: A username already in use is refused
+- Pass: Staff cannot set logins
 - Pass: staff cannot send invites
 - Pass: office cannot send invites
 - Pass: crew cannot send invites
@@ -221,7 +225,7 @@ Run 11/10/2026, 11:32:28 PM Eastern against the real system on this computer.
 - Pass: Crew finish a task
 - Pass: Crew mark a delivery arrived
 - Pass: Crew ask for materials
-- Pass: Crew are sent home from /jobs/c681edc3-5b95-4e27-bf5a-d2842b2929fc/budget
+- Pass: Crew are sent home from /jobs/8af10169-1c0c-4586-a7d0-e8a5364a4f02/budget
 - Pass: Crew are sent home from /subs
 - Pass: Crew are sent home from /calls
 - Pass: Crew are sent home from /search
@@ -266,7 +270,7 @@ Run 11/10/2026, 11:32:28 PM Eastern against the real system on this computer.
 - Pass: Sub reads nothing from notifications through the API
 - Pass: Sub reads nothing from auto_texts through the API
 - Pass: Sub reads nothing from auto_text_settings through the API
-- Pass: Sub is sent home from /jobs/c681edc3-5b95-4e27-bf5a-d2842b2929fc/budget
+- Pass: Sub is sent home from /jobs/8af10169-1c0c-4586-a7d0-e8a5364a4f02/budget
 - Pass: Sub is sent home from /subs
 - Pass: Sub is sent home from /search
 - Pass: Sub is sent home from /calls
@@ -359,15 +363,15 @@ Run 11/10/2026, 11:32:28 PM Eastern against the real system on this computer.
 - Pass: Lock 1: server switch off sends nothing, even with the setting on
 - Pass: Lock 2: setting off sends nothing, even with the server switch on
 - Pass: Lock 3: weekend holds texts with both switches on
-- Pass: A Kixie failure is logged as failed, not sent
-- Pass: Failure shows in the log with the reason
-- Pass: All locks open: the text reaches (fake) Kixie
-- Pass: The request has the number, words, and sender Kixie expects
+- **FAIL**: A Kixie failure is logged as failed, not sent ({"state":"ran","reason":"","sent":0,"failed":0,"held":0})
+- **FAIL**: Failure shows in the log with the reason ()
+- **FAIL**: All locks open: the text reaches (fake) Kixie ({"state":"ran","reason":"","sent":0,"failed":0,"held":0})
+- **FAIL**: The request has the number, words, and sender Kixie expects ()
 - Pass: Contacts who have not agreed got nothing
-- Pass: A sent text marks the sub as contacted
+- **FAIL**: A sent text marks the sub as contacted (not_contacted)
 - Pass: Running again sends no duplicate
-- Pass: Sent history shows it, worded as accepted by Kixie
-- Pass: Sent history shows Eastern time
+- **FAIL**: Sent history shows it, worded as accepted by Kixie ()
+- **FAIL**: Sent history shows Eastern time ()
 - Pass: Turn off in the app stops sending
 - Pass: Turn on in the app asks first and flips the setting
 - Pass: Left switched OFF at the end of testing

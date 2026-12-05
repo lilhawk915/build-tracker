@@ -111,6 +111,40 @@ export function clientLineAmounts(
   return shares.map((x) => x.floor / 100);
 }
 
+/**
+ * Each line's share of the contract price in whole dollars, for a lender's cost breakdown: tax,
+ * overhead and profit spread over the lines by their taxed cost. The lines add up to the grand
+ * total exactly; any cents in the total ride on the biggest line.
+ */
+export function wholeDollarLineAmounts(
+  lines: Pick<ResolvedLine, 'material' | 'labor'>[],
+  settings: Pick<Markups, 'salesTaxPct'>,
+  grandTotal: number,
+): number[] {
+  const weights = lines.map((l) => Math.max(0, l.material * (1 + settings.salesTaxPct / 100) + l.labor));
+  const totalWeight = weights.reduce((s, w) => s + w, 0);
+  if (totalWeight <= 0) return lines.map(() => 0);
+  const dollars = Math.floor(grandTotal);
+  const shares = weights.map((w) => {
+    const exact = (w / totalWeight) * dollars;
+    return { floor: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  let left = dollars - shares.reduce((s, x) => s + x.floor, 0);
+  const order = shares.map((x, n) => ({ n, remainder: x.remainder })).filter((_, n) => weights[n] > 0).sort((a, b) => b.remainder - a.remainder);
+  for (const { n } of order) {
+    if (left <= 0) break;
+    shares[n].floor += 1;
+    left -= 1;
+  }
+  const out = shares.map((x) => x.floor);
+  const cents = roundCents(grandTotal - dollars);
+  if (cents > 0) {
+    const big = weights.indexOf(Math.max(...weights));
+    out[big] = roundCents(out[big] + cents);
+  }
+  return out;
+}
+
 export type AmountField = 'material' | 'labor' | 'total';
 
 /**
