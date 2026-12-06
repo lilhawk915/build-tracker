@@ -88,7 +88,7 @@ export function DataProvider({ me, children }: { me: Profile; children: ReactNod
           admin ? store.list('leads') : Promise.resolve([]),
           admin ? store.list('lead_appointments') : Promise.resolve([]),
           admin ? store.list('invoice_payments') : Promise.resolve([]),
-          admin ? store.list('client_updates') : Promise.resolve([]),
+          admin ? store.list('client_updates').catch(() => []) : Promise.resolve([]),
           staff ? Promise.resolve([]) : store.myJobs(),
           me.role === 'sub' ? store.myMaterialRequests() : Promise.resolve([]),
         ]);
