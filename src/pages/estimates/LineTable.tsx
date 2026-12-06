@@ -62,6 +62,11 @@ function LineRow({ line, update, catalog }: { line: ResolvedLine; update: Update
               <option value="optional">Optional (counts, tagged "Optional")</option>
               <option value="not_included">Not included (shown, not counted)</option>
             </select>
+            {line.tag !== 'not_included' && (
+              <label className="row nowrap small" title="The client and the bank see this line at exactly its cost. Markup goes on the other lines.">
+                <input type="checkbox" aria-label={`Show ${line.name} at cost`} checked={line.atCost === true} onChange={(e) => setCustom({ atCost: e.target.checked || undefined })} /> Show at cost
+              </label>
+            )}
             {line.tag === 'not_included' && (
               <label className="row nowrap small">Client price $
                 <NumberCell label={`Client price of ${line.name}`} value={line.clientPrice ?? null} nullable placeholder="optional" decimals={2} onCommit={(v) => setCustom({ clientPrice: v })} />

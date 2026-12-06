@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedCatalog } from '../catalog/seed';
 import { defaultInputs, defaultSettings, newProject } from '../house/defaults';
 import type { CatalogItem, CustomLine } from '../types';
-import { computeTotals, editsForAmount, lineAmounts, roundCents, summarizeDivisions } from './pricing';
+import { clientLineAmounts, computeTotals, editsForAmount, lineAmounts, roundCents, summarizeDivisions, wholeDollarLineAmounts } from './pricing';
 import { applyLineEdit, findItem, indexCatalog, marginPct, priceProject, resolveEstimate } from './resolve';
 import { linesToCsv } from './exportCsv';
 
@@ -368,5 +368,35 @@ describe('change marking', () => {
       { key: 'c', division: 'Roofing', name: 'Gutters', unit: 'LF', qty: 1, catalogItemId: 'roof.gutters' },
     ]);
     expect(r.lines.find((l) => l.key === 'c')!.edited.laborUnit).toBe(true);
+  });
+});
+
+describe('at-cost lines', () => {
+  const lines = [
+    { division: 'Site' as const, material: 0, labor: 31000, atCost: true },
+    { division: 'Insulation/Drywall' as const, material: 0, labor: 11000 },
+    { division: 'Paint' as const, material: 0, labor: 10000 },
+  ];
+  const tax = { salesTaxPct: 0 };
+
+  it('shows the at-cost line at its cost and spreads the markup over the rest', () => {
+    const amounts = clientLineAmounts(lines, tax, 70000);
+    expect(amounts[0]).toBe(31000);
+    expect(roundCents(amounts.reduce((s, a) => s + a, 0))).toBe(70000);
+    expect(amounts[1] / amounts[2]).toBeCloseTo(1.1, 2);
+  });
+
+  it('works in whole dollars for the bank and in division totals', () => {
+    const bank = wholeDollarLineAmounts(lines, tax, 70000.5);
+    expect(bank[0]).toBe(31000);
+    expect(roundCents(bank.reduce((s, a) => s + a, 0))).toBe(70000.5);
+    const divisions = summarizeDivisions(lines, tax, 70000);
+    expect(divisions.find((d) => d.division === 'Site')?.clientAmount).toBe(31000);
+    expect(roundCents(divisions.reduce((s, d) => s + d.clientAmount, 0))).toBe(70000);
+  });
+
+  it('ignores the flag when every line is at cost', () => {
+    const amounts = clientLineAmounts([lines[0]], tax, 40000);
+    expect(amounts[0]).toBe(40000);
   });
 });

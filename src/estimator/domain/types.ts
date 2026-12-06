@@ -141,6 +141,8 @@ export interface CustomLine {
   tag?: LineTag;
   /** A not-included line's price to the client. Blank means its cost with the quote's markup. */
   clientPrice?: number | null;
+  /** Shown to the client and the bank at exactly its cost, no markup (a cost the client already knows). */
+  atCost?: boolean;
 }
 
 /** custom: only the lines you add. house: lines generated from the house inputs. */
@@ -288,6 +290,7 @@ export interface ResolvedLine {
   description?: string;
   tag?: LineTag;
   clientPrice?: number | null;
+  atCost?: boolean;
 }
 
 export type LineTag = 'optional' | 'not_included';

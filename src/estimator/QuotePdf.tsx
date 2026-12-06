@@ -2,6 +2,7 @@ import { Buffer } from 'buffer';
 import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
 import { validUntil } from './domain/house/defaults';
 import { priceProject } from './domain/pricing/resolve';
+import { roundCents } from './domain/pricing/pricing';
 import { DIVISIONS, type CatalogItem, type Project, type Settings } from './domain/types';
 import { BankDocument } from './BankPdf';
 export type QuoteMode = 'client' | 'internal' | 'bank';
@@ -160,6 +161,7 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
                       .map((l) => (
                         <View style={s.row} key={l.key}>
                           <Text style={{ flex: 1, paddingLeft: 10 }}>{l.name}{l.tag === 'optional' ? ' (optional)' : ''}</Text>
+                          {l.atCost && <Text style={[{ width: 100 }, s.right]}>{usd(roundCents(l.material * (1 + m.salesTaxPct / 100) + l.labor))}</Text>}
                         </View>
                       ))}
                 </View>

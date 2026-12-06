@@ -149,6 +149,7 @@ export function resolveEstimate(
     line.description = c.description ?? '';
     line.tag = c.tag;
     line.clientPrice = c.clientPrice ?? null;
+    line.atCost = c.atCost === true;
     lines.push(line);
   }
 

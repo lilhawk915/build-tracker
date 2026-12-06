@@ -41,103 +41,94 @@ export function computeTotals(
   return { material, labor, tax, subtotal, contingency, overhead, profit, grandTotal, costPerSqft };
 }
 
-/**
- * Division subtotals for the client quote: tax and markups are rolled in, split by each division's
- * taxed cost. Cents are handed out by largest remainder so the divisions always add up to the grand
- * total exactly.
- */
-export function summarizeDivisions(
-  lines: Pick<ResolvedLine, 'division' | 'material' | 'labor'>[],
-  settings: Pick<Markups, 'salesTaxPct'>,
-  grandTotal: number,
-): DivisionSummary[] {
-  const rows = DIVISIONS.map((division) => {
-    const own = lines.filter((l) => l.division === division);
-    const material = roundCents(own.reduce((s, l) => s + l.material, 0));
-    const labor = roundCents(own.reduce((s, l) => s + l.labor, 0));
-    const weight = material * (1 + settings.salesTaxPct / 100) + labor;
-    return { division, material, labor, direct: roundCents(material + labor), weight };
-  });
-  const totalWeight = rows.reduce((s, r) => s + r.weight, 0);
-  const targetCents = toCents(grandTotal);
+type Spreadable = Pick<ResolvedLine, 'material' | 'labor'> & { atCost?: boolean };
 
-  const shares = rows.map((r) => {
-    const exact = totalWeight > 0 ? (r.weight / totalWeight) * targetCents : 0;
+const taxedCost = (l: Pick<ResolvedLine, 'material' | 'labor'>, salesTaxPct: number) => Math.max(0, l.material * (1 + salesTaxPct / 100) + l.labor);
+
+/** Hands `target` units out over the weights by largest remainder, so the shares add up to it exactly. */
+function spread(weights: number[], target: number): number[] {
+  const totalWeight = weights.reduce((s, w) => s + w, 0);
+  if (totalWeight <= 0) return weights.map(() => 0);
+  const shares = weights.map((w) => {
+    const exact = (w / totalWeight) * target;
     return { floor: Math.floor(exact), remainder: exact - Math.floor(exact) };
   });
-  let left = targetCents - shares.reduce((s, x) => s + x.floor, 0);
-  const order = shares
-    .map((s, n) => ({ n, remainder: s.remainder }))
-    .filter((_, n) => rows[n].weight > 0)
-    .sort((a, b) => b.remainder - a.remainder);
+  let left = target - shares.reduce((s, x) => s + x.floor, 0);
+  const order = shares.map((x, n) => ({ n, remainder: x.remainder })).filter((_, n) => weights[n] > 0).sort((a, b) => b.remainder - a.remainder);
   for (const { n } of order) {
     if (left <= 0) break;
     shares[n].floor += 1;
     left -= 1;
   }
+  return shares.map((x) => x.floor);
+}
+
+/**
+ * A line marked "at cost" (a cost the client already knows, like a septic quote) shows at exactly its
+ * cost. Tax and markups go on the other lines only. If every line is at cost, nobody is special.
+ */
+function atCostSplit(lines: Spreadable[], salesTaxPct: number) {
+  const anyFlexible = lines.some((l) => !l.atCost && taxedCost(l, salesTaxPct) > 0);
+  const fixed = lines.map((l) => (anyFlexible && l.atCost ? roundCents(taxedCost(l, salesTaxPct)) : null));
+  const weights = lines.map((l, n) => (fixed[n] !== null ? 0 : taxedCost(l, salesTaxPct)));
+  const fixedTotal = roundCents(fixed.reduce<number>((s, x) => s + (x ?? 0), 0));
+  return { fixed, weights, fixedTotal };
+}
+
+/**
+ * Division subtotals for the client quote: tax and markups are rolled in, split by each division's
+ * taxed cost. Cents are handed out by largest remainder so the divisions always add up to the grand
+ * total exactly. An at-cost line adds its cost to its division with no markup.
+ */
+export function summarizeDivisions(
+  lines: (Pick<ResolvedLine, 'division' | 'material' | 'labor'> & { atCost?: boolean })[],
+  settings: Pick<Markups, 'salesTaxPct'>,
+  grandTotal: number,
+): DivisionSummary[] {
+  const { fixed, weights } = atCostSplit(lines, settings.salesTaxPct);
+  const rows = DIVISIONS.map((division) => {
+    const idx = lines.map((l, n) => (l.division === division ? n : -1)).filter((n) => n >= 0);
+    const material = roundCents(idx.reduce((s, n) => s + lines[n].material, 0));
+    const labor = roundCents(idx.reduce((s, n) => s + lines[n].labor, 0));
+    const weight = idx.reduce((s, n) => s + weights[n], 0);
+    const fixedCents = idx.reduce((s, n) => s + toCents(fixed[n] ?? 0), 0);
+    return { division, material, labor, direct: roundCents(material + labor), weight, fixedCents };
+  });
+  const fixedCents = rows.reduce((s, r) => s + r.fixedCents, 0);
+  const shares = spread(rows.map((r) => r.weight), toCents(grandTotal) - fixedCents);
 
   return rows.map((r, n) => ({
     division: r.division,
     material: r.material,
     labor: r.labor,
     direct: r.direct,
-    clientAmount: shares[n].floor / 100,
+    clientAmount: (shares[n] + r.fixedCents) / 100,
   }));
 }
 
 /**
  * Each line's price to the client: tax and markups rolled in, split by the line's taxed cost, so the
  * lines always add up to the grand total exactly. A line with no cost on it comes to $0 ("Included").
+ * An at-cost line comes to its cost.
  */
-export function clientLineAmounts(
-  lines: Pick<ResolvedLine, 'material' | 'labor'>[],
-  settings: Pick<Markups, 'salesTaxPct'>,
-  grandTotal: number,
-): number[] {
-  const weights = lines.map((l) => Math.max(0, l.material * (1 + settings.salesTaxPct / 100) + l.labor));
-  const totalWeight = weights.reduce((s, w) => s + w, 0);
-  const targetCents = toCents(grandTotal);
-  const shares = weights.map((w) => {
-    const exact = totalWeight > 0 ? (w / totalWeight) * targetCents : 0;
-    return { floor: Math.floor(exact), remainder: exact - Math.floor(exact) };
-  });
-  let left = targetCents - shares.reduce((s, x) => s + x.floor, 0);
-  const order = shares.map((x, n) => ({ n, remainder: x.remainder })).filter((_, n) => weights[n] > 0).sort((a, b) => b.remainder - a.remainder);
-  for (const { n } of order) {
-    if (left <= 0) break;
-    shares[n].floor += 1;
-    left -= 1;
-  }
-  return shares.map((x) => x.floor / 100);
+export function clientLineAmounts(lines: Spreadable[], settings: Pick<Markups, 'salesTaxPct'>, grandTotal: number): number[] {
+  const { fixed, weights, fixedTotal } = atCostSplit(lines, settings.salesTaxPct);
+  const cents = spread(weights, toCents(grandTotal) - toCents(fixedTotal));
+  return cents.map((c, n) => (fixed[n] !== null ? (fixed[n] as number) : c / 100));
 }
 
 /**
  * Each line's share of the contract price in whole dollars, for a lender's cost breakdown: tax,
  * overhead and profit spread over the lines by their taxed cost. The lines add up to the grand
- * total exactly; any cents in the total ride on the biggest line.
+ * total exactly; any cents in the total ride on the biggest line. An at-cost line comes to its cost.
  */
-export function wholeDollarLineAmounts(
-  lines: Pick<ResolvedLine, 'material' | 'labor'>[],
-  settings: Pick<Markups, 'salesTaxPct'>,
-  grandTotal: number,
-): number[] {
-  const weights = lines.map((l) => Math.max(0, l.material * (1 + settings.salesTaxPct / 100) + l.labor));
-  const totalWeight = weights.reduce((s, w) => s + w, 0);
-  if (totalWeight <= 0) return lines.map(() => 0);
-  const dollars = Math.floor(grandTotal);
-  const shares = weights.map((w) => {
-    const exact = (w / totalWeight) * dollars;
-    return { floor: Math.floor(exact), remainder: exact - Math.floor(exact) };
-  });
-  let left = dollars - shares.reduce((s, x) => s + x.floor, 0);
-  const order = shares.map((x, n) => ({ n, remainder: x.remainder })).filter((_, n) => weights[n] > 0).sort((a, b) => b.remainder - a.remainder);
-  for (const { n } of order) {
-    if (left <= 0) break;
-    shares[n].floor += 1;
-    left -= 1;
-  }
-  const out = shares.map((x) => x.floor);
-  const cents = roundCents(grandTotal - dollars);
+export function wholeDollarLineAmounts(lines: Spreadable[], settings: Pick<Markups, 'salesTaxPct'>, grandTotal: number): number[] {
+  const { fixed, weights, fixedTotal } = atCostSplit(lines, settings.salesTaxPct);
+  if (weights.every((w) => w <= 0) && fixed.every((x) => x === null)) return lines.map(() => 0);
+  const rest = roundCents(grandTotal - fixedTotal);
+  const dollars = Math.floor(rest);
+  const out: number[] = spread(weights, dollars).map((d, n) => (fixed[n] !== null ? (fixed[n] as number) : d));
+  const cents = roundCents(rest - dollars);
   if (cents > 0) {
     const big = weights.indexOf(Math.max(...weights));
     out[big] = roundCents(out[big] + cents);
