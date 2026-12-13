@@ -115,6 +115,8 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         {sqft > 0 && <Text style={[s.note, s.right]}>{`${money(Math.round(contract / sqft))} per heated sq ft (${sqft.toLocaleString('en-US')} sq ft)`}</Text>}
 
         <Text style={[s.h2, { marginTop: 18 }]} minPresenceAhead={60}>Line item detail</Text>
+        {/* The table has its own box so its repeating header stops where the table stops. */}
+        <View>
         <View style={s.head} fixed>
           <Text style={C.code}>No.</Text>
           <Text style={C.item}>Description</Text>
@@ -147,6 +149,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
           <Text style={[C.amt, s.right]}>{money(contract)}</Text>
           <Text style={[C.pct, s.right]}>100.0%</Text>
         </View>
+        </View>
         <Text style={s.note}>
           Amounts are the contract price for each item, with all labor, materials, overhead and the contractor's fee included. Where a line
           includes an allowance, the allowance is a set amount for the owner's selections; the final amount follows the selections made.
@@ -156,7 +159,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         {project.assumptions.trim() !== '' && (
           <View>
             <Text style={[s.h2, { marginTop: 18 }]} minPresenceAhead={40}>Scope, assumptions and exclusions</Text>
-            <Text style={{ lineHeight: 1.35 }}>{project.assumptions}</Text>
+            <Text>{project.assumptions}</Text>
           </View>
         )}
 
