@@ -1,4 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { bankTerms } from './domain/bankTerms';
 import { isEstimateOnly } from './domain/estimateOnly';
 import { validUntil } from './domain/house/defaults';
 import { wholeDollarLineAmounts } from './domain/pricing/pricing';
@@ -139,7 +140,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
             {x.lines.map((l, i) => (
               <View key={l.key} style={s.row} wrap={false}>
                 <Text style={[C.code, s.muted]}>{`${n + 1}.${String(i + 1).padStart(2, '0')}`}</Text>
-                <Text style={C.item}>{l.name}{l.unit === 'allowance' ? <Text style={s.muted}>{`  (includes ${money(l.total)} allowance)`}</Text> : null}</Text>
+                <Text style={C.item}>{l.name}{l.unit === 'allowance' ? <Text style={s.muted}>{'  (allowance)'}</Text> : null}</Text>
                 <Text style={[C.amt, s.right]}>{money(l.amount)}</Text>
                 <Text style={[C.pct, s.right, s.muted]}>{share(l.amount, contract)}</Text>
               </View>
@@ -162,7 +163,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         {project.assumptions.trim() !== '' && (
           <View>
             <Text style={[s.h2, { marginTop: 18 }]} minPresenceAhead={40}>Scope, assumptions and exclusions</Text>
-            <Text>{project.assumptions}</Text>
+            <Text>{bankTerms(project.assumptions)}</Text>
           </View>
         )}
 

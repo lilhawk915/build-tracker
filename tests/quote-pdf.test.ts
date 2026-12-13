@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clientLineAmounts } from '../src/estimator/domain/pricing/pricing';
 import { rowsToProject, rowsToSettings } from '../src/estimator/convert';
+import { bankTerms } from '../src/estimator/domain/bankTerms';
 import { isEstimateOnly } from '../src/estimator/domain/estimateOnly';
 import { renderQuotePdf } from '../src/estimator/QuotePdf';
 
@@ -96,5 +97,12 @@ describe('estimate or agreement', () => {
     expect(isEstimateOnly({ assumptions: terms, depositPct: 0 })).toBe(true);
     expect(isEstimateOnly({ assumptions: terms, depositPct: 50 })).toBe(false);
     expect(isEstimateOnly({ assumptions: '- This is an initial estimate, not a contract.', depositPct: 0 })).toBe(false);
+  });
+});
+
+describe('bank copy terms', () => {
+  it('leaves allowance amounts out, and only those', () => {
+    const terms = 'Allowances\nSet amounts for your selections.\n- Kitchen (not pantry): $12,000\n- Flooring, material: $3,500\nTotal allowances: $15,500\n\nNot included:\n- Tap fees over $500';
+    expect(bankTerms(terms)).toBe('Allowances\nSet amounts for your selections.\n- Kitchen (not pantry)\n- Flooring, material\n\nNot included:\n- Tap fees over $500');
   });
 });
