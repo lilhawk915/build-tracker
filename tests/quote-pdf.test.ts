@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clientLineAmounts } from '../src/estimator/domain/pricing/pricing';
 import { rowsToProject, rowsToSettings } from '../src/estimator/convert';
+import { isEstimateOnly } from '../src/estimator/domain/estimateOnly';
 import { renderQuotePdf } from '../src/estimator/QuotePdf';
 
 describe('client line prices', () => {
@@ -87,4 +88,13 @@ describe('bank cost breakdown', () => {
     const bytes = Buffer.from(await blob.arrayBuffer());
     expect(bytes.subarray(0, 4).toString()).toBe('%PDF');
   }, 30000);
+});
+
+describe('estimate or agreement', () => {
+  it('is an estimate only when the terms say so and no deposit is due on signing', () => {
+    const terms = '- This is an initial estimate, not a contract. The final price, scope and payment schedule will be set in a signed written contract.';
+    expect(isEstimateOnly({ assumptions: terms, depositPct: 0 })).toBe(true);
+    expect(isEstimateOnly({ assumptions: terms, depositPct: 50 })).toBe(false);
+    expect(isEstimateOnly({ assumptions: '- This is an initial estimate, not a contract.', depositPct: 0 })).toBe(false);
+  });
 });

@@ -1,4 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { isEstimateOnly } from './domain/estimateOnly';
 import { validUntil } from './domain/house/defaults';
 import { wholeDollarLineAmounts } from './domain/pricing/pricing';
 import { priceProject } from './domain/pricing/resolve';
@@ -62,7 +63,9 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
   const through = validUntil(project.date, project.validityDays);
   const contact = [c.address, c.phone, c.email, c.license ? `License ${c.license}` : ''].filter(Boolean);
   const sqft = project.kind === 'house' ? project.inputs.heatedSqft : 0;
-  const ref = project.quoteNumber ? `Quote #${project.quoteNumber}` : '';
+  const estimateOnly = isEstimateOnly(project);
+  const ref = project.quoteNumber ? `${estimateOnly ? 'Estimate' : 'Quote'} #${project.quoteNumber}` : '';
+  const totalLabel = estimateOnly ? 'Total estimated price' : 'Total contract price';
 
   return (
     <Document title={`Construction cost breakdown - ${project.clientName || project.address}`} author={c.name}>
@@ -91,7 +94,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
           <View style={s.infoCell}><Text style={s.label}>Date prepared</Text><Text>{longDate(project.date)}</Text></View>
           <View style={s.infoCell}><Text style={s.label}>Reference</Text><Text>{[ref, versionLabel].filter(Boolean).join(', ') || ' '}</Text></View>
           <View style={[s.infoCell, { borderBottomWidth: 0 }]}><Text style={s.label}>Contractor</Text><Text>{c.name || ' '}</Text></View>
-          <View style={[s.infoCell, { borderBottomWidth: 0 }]}><Text style={s.label}>Total contract price</Text><Text style={[s.bold, { fontSize: 12, color: NAVY }]}>{money(contract)}</Text></View>
+          <View style={[s.infoCell, { borderBottomWidth: 0 }]}><Text style={s.label}>{totalLabel}</Text><Text style={[s.bold, { fontSize: 12, color: NAVY }]}>{money(contract)}</Text></View>
         </View>
 
         <Text style={s.h2}>Summary by section</Text>
@@ -108,7 +111,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
           </View>
         ))}
         <View style={s.total} wrap={false}>
-          <Text style={C.item}>Total contract price</Text>
+          <Text style={C.item}>{totalLabel}</Text>
           <Text style={[C.amt, s.right]}>{money(contract)}</Text>
           <Text style={[C.pct, s.right]}>100.0%</Text>
         </View>
@@ -145,13 +148,13 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         ))}
         <View style={s.total} wrap={false}>
           <Text style={C.code} />
-          <Text style={C.item}>Total contract price</Text>
+          <Text style={C.item}>{totalLabel}</Text>
           <Text style={[C.amt, s.right]}>{money(contract)}</Text>
           <Text style={[C.pct, s.right]}>100.0%</Text>
         </View>
         </View>
         <Text style={s.note}>
-          Amounts are the contract price for each item, with all labor, materials, overhead and the contractor's fee included. Where a line
+          Amounts are the {estimateOnly ? 'estimated' : 'contract'} price for each item, with all labor, materials, overhead and the contractor's fee included. Where a line
           includes an allowance, the allowance is a set amount for the owner's selections; the final amount follows the selections made.
           {through ? ` Pricing is good through ${longDate(through)}.` : ''}
         </Text>

@@ -4,6 +4,7 @@ import { validUntil } from './domain/house/defaults';
 import { priceProject } from './domain/pricing/resolve';
 import { roundCents } from './domain/pricing/pricing';
 import { DIVISIONS, type CatalogItem, type Project, type Settings } from './domain/types';
+import { isEstimateOnly } from './domain/estimateOnly';
 import { BankDocument } from './BankPdf';
 export type QuoteMode = 'client' | 'internal' | 'bank';
 
@@ -63,6 +64,9 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
   const c = settings.company;
   const through = validUntil(project.date, project.validityDays);
   const depositPct = project.depositPct ?? 0;
+  const estimateOnly = isEstimateOnly(project);
+  const assumptionLines = project.assumptions.trim().split('\n');
+  const docWord = estimateOnly ? 'Estimate' : 'Quote';
   const deposit = Math.round(totals.grandTotal * depositPct) / 100;
   const { counted } = priceProject(project, catalog, settings);
   const detail = (l: (typeof lines)[number], note: string) => {
@@ -77,7 +81,7 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
   const contact = [c.address, c.phone, c.email, c.license ? `License: ${c.license}` : ''].filter(Boolean);
 
   return (
-    <Document title={`Quote - ${project.clientName || project.address}`} author={c.name}>
+    <Document title={`${docWord} - ${project.clientName || project.address}`} author={c.name}>
       <Page size="LETTER" style={s.page} orientation={mode === 'internal' ? 'landscape' : 'portrait'}>
         {unverifiedCount > 0 && (
           <Text style={s.stamp} fixed>
@@ -99,11 +103,11 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
           </View>
           {mode === 'client' ? (
             <View style={s.qbox}>
-              <Text style={s.qboxTitle}>{project.quoteNumber ? `Quote #${project.quoteNumber}` : 'Quote'}</Text>
+              <Text style={s.qboxTitle}>{project.quoteNumber ? `${docWord} #${project.quoteNumber}` : docWord}</Text>
               {project.date ? <View style={s.qboxRow}><Text>Date</Text><Text>{longDate(project.date)}</Text></View> : null}
               {through ? <View style={s.qboxRow}><Text>Good through</Text><Text>{longDate(through)}</Text></View> : null}
               {versionLabel ? <View style={s.qboxRow}><Text>Version</Text><Text>{versionLabel}</Text></View> : null}
-              <View style={s.qboxTotal}><Text>Total</Text><Text>{usd(totals.grandTotal)}</Text></View>
+              <View style={s.qboxTotal}><Text>{estimateOnly ? 'Estimated total' : 'Total'}</Text><Text>{usd(totals.grandTotal)}</Text></View>
             </View>
           ) : (
           <View>
@@ -167,7 +171,7 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
                 </View>
               ))}
             <View style={s.totalRow} wrap={false}>
-              <Text style={{ flex: 1 }}>{project.kind === 'custom' ? 'Total, lump sum' : 'Total'}</Text>
+              <Text style={{ flex: 1 }}>{`${estimateOnly ? 'Estimated total' : 'Total'}${project.kind === 'custom' ? ', lump sum' : ''}`}</Text>
               <Text style={[{ width: 120 }, s.right]}>{usd(totals.grandTotal)}</Text>
             </View>
           </View>
@@ -262,10 +266,12 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
 
         {project.assumptions.trim() !== '' && (
           <View>
-            <Text style={s.sectionTitle} minPresenceAhead={20}>
-              Assumptions and exclusions
-            </Text>
-            <Text>{project.assumptions}</Text>
+            {/* The heading stays with its first two lines, so it never sits alone at the bottom of a page. */}
+            <View wrap={false}>
+              <Text style={s.sectionTitle}>Assumptions and exclusions</Text>
+              <Text>{assumptionLines.slice(0, 2).join('\n')}</Text>
+            </View>
+            {assumptionLines.length > 2 ? <Text>{assumptionLines.slice(2).join('\n')}</Text> : null}
           </View>
         )}
 
@@ -281,12 +287,20 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
 
         {mode === 'client' && (
         <View wrap={false}>
-          <Text style={s.sectionTitle}>Acceptance</Text>
-          <Text>
-            By signing below, the client accepts this quote and its terms. The signed quote is the agreement for this work.
-          </Text>
-          {through ? <Text>This quote is good through {longDate(through)}, because material prices change.</Text> : null}
-          <Text>Any change to this scope needs a signed change order, with its price, before that work is done.</Text>
+          <Text style={s.sectionTitle}>{estimateOnly ? 'Estimate reviewed' : 'Acceptance'}</Text>
+          {estimateOnly ? (
+            <View>
+              <Text>This is an estimate, not a contract. Signing below only confirms that the client has received and reviewed it.</Text>
+              <Text>It does not commit either side to the work. Work starts only after both sides sign a separate written contract.</Text>
+              {through ? <Text>These prices are good through {longDate(through)}, because material prices change.</Text> : null}
+            </View>
+          ) : (
+            <View>
+              <Text>By signing below, the client accepts this quote and its terms. The signed quote is the agreement for this work.</Text>
+              {through ? <Text>This quote is good through {longDate(through)}, because material prices change.</Text> : null}
+              <Text>Any change to this scope needs a signed change order, with its price, before that work is done.</Text>
+            </View>
+          )}
           <View style={s.sigRow}>
             <View style={s.sigBlock}>
               <View style={s.sigLine} />
