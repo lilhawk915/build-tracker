@@ -23,7 +23,8 @@ export interface Store {
   submitWaiver(id: string, path: string): Promise<void>;
   setTaskStatus(id: string, status: string): Promise<void>;
   upload(path: string, file: File): Promise<string>;
-  fileUrl(path: string): Promise<string>;
+  /** A short-lived link. With downloadAs, the browser saves the file under that name instead of opening it. */
+  fileUrl(path: string, downloadAs?: string): Promise<string>;
   removeFile(path: string): Promise<void>;
   crewMaterials(): Promise<Material[]>;
   markMaterialArrived(id: string): Promise<void>;

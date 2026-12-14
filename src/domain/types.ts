@@ -141,6 +141,7 @@ export interface Selection {
   color_code: string; finish: string; supplier: string; vendor_id: string | null; notes: string; file_path: string | null;
 }
 export interface Document {
+  created_at?: string;
   id: string; job_id: string; category: string; title: string; file_path: string; file_name: string; revision: string;
   doc_date: string | null; notes: string;
 }

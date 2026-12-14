@@ -1,6 +1,6 @@
 import { niceDate } from '../../domain/rules';
 import { useState } from 'react';
-import { Empty, FileLink, FormModal } from '../../components/ui';
+import { DownloadLink, Empty, FileLink, FormModal } from '../../components/ui';
 import { store, useData } from '../../data';
 import { safeFileName } from '../../data/store';
 import type { Document, Job } from '../../domain/types';
@@ -11,7 +11,7 @@ export const FILE_CATEGORIES = [
 ];
 const MAX_BYTES = 50 * 1024 * 1024;
 
-export function FilesTable({ rows, onEdit }: { rows: Document[]; onEdit?: (d: Document) => void }) {
+export function FilesTable({ rows, onEdit, onDelete }: { rows: Document[]; onEdit?: (d: Document) => void; onDelete?: (d: Document) => void }) {
   return (
     <div className="tablewrap">
       <table>
@@ -25,8 +25,10 @@ export function FilesTable({ rows, onEdit }: { rows: Document[]; onEdit?: (d: Do
               <td className="num">{niceDate(d.doc_date)}</td>
               <td className="small muted">{d.file_name}</td>
               <td className="actions noprint">
+                <DownloadLink path={d.file_path} name={d.file_name} />
                 <FileLink path={d.file_path} label="Open" />
                 {onEdit && <button className="btn tiny" onClick={() => onEdit(d)}>Edit</button>}
+                {onDelete && <button className="btn danger tiny" onClick={() => onDelete(d)}>Delete</button>}
               </td>
             </tr>
           ))}
@@ -38,6 +40,29 @@ export function FilesTable({ rows, onEdit }: { rows: Document[]; onEdit?: (d: Do
 
 export const sortFiles = (rows: Document[]) =>
   [...rows].sort((a, b) => FILE_CATEGORIES.indexOf(a.category) - FILE_CATEGORIES.indexOf(b.category) || a.title.localeCompare(b.title));
+
+const isEstimate = (d: Document) => d.category === 'Estimates and bids';
+
+/** The job's estimates on their own, newest first, so the one to send is easy to find. */
+export function EstimateFiles({ rows, onEdit }: { rows: Document[]; onEdit?: (d: Document) => void }) {
+  const { run } = useData();
+  const own = rows.filter(isEstimate).sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+  if (own.length === 0) return null;
+  return (
+    <section>
+      <h2>Estimates and bids</h2>
+      <FilesTable rows={own} onEdit={onEdit} onDelete={(d) => {
+        if (!window.confirm(`Delete ${d.title}? The file is removed for good.`)) return;
+        void run(async () => {
+          await store.remove('documents', d.id);
+          await store.removeFile(d.file_path);
+        }, 'File deleted.');
+      }} />
+    </section>
+  );
+}
+
+export const otherFiles = (rows: Document[]) => rows.filter((d) => !isEstimate(d));
 
 export function FilesTab({ job }: { job: Job }) {
   const { data, run } = useData();
@@ -53,7 +78,12 @@ export function FilesTab({ job }: { job: Job }) {
         <button className="btn primary" onClick={() => setAdding(true)}>Add files</button>
       </div>
       {rows.length === 0 ? <Empty>Add plan sets, permits, contracts, and warranties. You can pick many files at once.</Empty>
-        : <FilesTable rows={rows} onEdit={setEdit} />}
+        : (
+          <>
+            <EstimateFiles rows={rows} onEdit={setEdit} />
+            {otherFiles(rows).length > 0 && <FilesTable rows={otherFiles(rows)} onEdit={setEdit} />}
+          </>
+        )}
       {adding && (
         <FormModal
           title="Add files"

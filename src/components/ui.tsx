@@ -232,6 +232,20 @@ export function FileLink({ path, label = 'View file' }: { path: string; label?: 
   );
 }
 
+export function DownloadLink({ path, name }: { path: string; name: string }) {
+  const { run } = useData();
+  return (
+    <button type="button" className="btn tiny primary" onClick={() => void run(async () => {
+      const a = document.createElement('a');
+      a.href = await store.fileUrl(path, name);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    })}>Download</button>
+  );
+}
+
 export function Toast() {
   const { toast, clearToast, undo } = useData();
   const next = useUndoNext();

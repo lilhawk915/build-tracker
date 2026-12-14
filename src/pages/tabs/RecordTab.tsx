@@ -6,7 +6,7 @@ import { rollupJob } from '../../domain/budget';
 import { bestPhone, primaryContact } from '../../domain/jobops';
 import { stepsFor } from '../../domain/record';
 import { canSeeContacts, jobTypeLabel, type Job, type JobStep } from '../../domain/types';
-import { FilesTable, sortFiles } from './FilesTab';
+import { EstimateFiles, FilesTable, otherFiles, sortFiles } from './FilesTab';
 import { Thumb } from './LogTab';
 import { SelectionsTable } from './SelectionsTab';
 
@@ -69,6 +69,8 @@ export function RecordTab({ job }: { job: Job }) {
         {job.notes && <p style={{ marginTop: 14, whiteSpace: 'pre-wrap' }}>{job.notes}</p>}
       </section>
 
+      <EstimateFiles rows={files} />
+
       {scope.length > 0 && (
         <section>
           <h2>What the job needs</h2>
@@ -118,7 +120,7 @@ export function RecordTab({ job }: { job: Job }) {
 
       <section>
         <h2>Drawings and files</h2>
-        {files.length === 0 ? <Empty>None added yet. Add them on the Drawings and files tab.</Empty> : <FilesTable rows={files} />}
+        {otherFiles(files).length === 0 ? <Empty>None added yet. Add them on the Drawings and files tab.</Empty> : <FilesTable rows={otherFiles(files)} />}
       </section>
 
       {materials.length > 0 && (

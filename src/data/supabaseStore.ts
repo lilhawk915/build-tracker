@@ -145,8 +145,8 @@ export function makeSupabaseStore(url: string, key: string): Store {
       const { error } = await sb.storage.from('job-files').remove([path]);
       if (error) throw new Error(error.message);
     },
-    async fileUrl(path) {
-      const { data, error } = await sb.storage.from('job-files').createSignedUrl(path, 300);
+    async fileUrl(path, downloadAs) {
+      const { data, error } = await sb.storage.from('job-files').createSignedUrl(path, 300, downloadAs ? { download: downloadAs } : undefined);
       if (error) throw new Error(error.message);
       return data.signedUrl;
     },
