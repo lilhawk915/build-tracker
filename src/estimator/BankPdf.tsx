@@ -49,13 +49,40 @@ interface Props {
   catalog: CatalogItem[];
   settings: Settings;
   versionLabel?: string;
+  /** Cost plus profit: every line at what it costs us, then the profit on its own line at the end. */
+  costPlus?: boolean;
 }
 
-export function BankDocument({ project, catalog, settings, versionLabel }: Props) {
+export function BankDocument({ project, catalog, settings, versionLabel, costPlus = false }: Props) {
   const { counted, totals, markups } = priceProject(project, catalog, settings);
   const c = settings.company;
   const contract = totals.grandTotal;
-  const amounts = wholeDollarLineAmounts(counted, markups, contract);
+  const amounts = costPlus
+    ? counted.map((l) => Math.round((l.material * (1 + markups.salesTaxPct / 100) + l.labor) * 100) / 100)
+    : wholeDollarLineAmounts(counted, markups, contract);
+  const costTotal = amounts.reduce((sum, n) => sum + n, 0);
+  const added: [string, number][] = costPlus
+    ? ([['Contingency', totals.contingency], ['Overhead', totals.overhead], ['Profit margin', contract - costTotal - totals.contingency - totals.overhead]] as [string, number][])
+      .filter(([, n]) => Math.abs(n) >= 0.005)
+    : [];
+  const addedRows = (code: boolean) => (added.length === 0 ? null : (
+    <View wrap={false}>
+      <View style={s.section}>
+        {code && <Text style={C.code} />}
+        <Text style={C.item}>Total cost</Text>
+        <Text style={[C.amt, s.right]}>{money(costTotal)}</Text>
+        <Text style={[C.pct, s.right]}>{share(costTotal, contract)}</Text>
+      </View>
+      {added.map(([label, n]) => (
+        <View key={label} style={[s.row, s.bold]}>
+          {code && <Text style={C.code} />}
+          <Text style={C.item}>{label}</Text>
+          <Text style={[C.amt, s.right]}>{money(n)}</Text>
+          <Text style={[C.pct, s.right]}>{share(n, contract)}</Text>
+        </View>
+      ))}
+    </View>
+  ));
   const priced = counted.map((l, n) => ({ ...l, amount: amounts[n] }));
   const sections = DIVISIONS.map((division) => {
     const own = priced.filter((l) => l.division === division);
@@ -84,7 +111,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
           </View>
           <View style={s.titleBlock}>
             <Text style={s.title}>Construction Cost Breakdown</Text>
-            <Text style={s.subtitle}>Prepared for lender review</Text>
+            <Text style={s.subtitle}>{costPlus ? 'Cost and profit' : 'Prepared for lender review'}</Text>
           </View>
         </View>
         <View style={s.band} />
@@ -111,6 +138,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
             <Text style={[C.pct, s.right]}>{share(x.amount, contract)}</Text>
           </View>
         ))}
+        {addedRows(false)}
         <View style={s.total} wrap={false}>
           <Text style={C.item}>{totalLabel}</Text>
           <Text style={[C.amt, s.right]}>{money(contract)}</Text>
@@ -147,6 +175,7 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
             ))}
           </View>
         ))}
+        {addedRows(true)}
         <View style={s.total} wrap={false}>
           <Text style={C.code} />
           <Text style={C.item}>{totalLabel}</Text>
@@ -155,7 +184,9 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         </View>
         </View>
         <Text style={s.note}>
-          Amounts are the {estimateOnly ? 'estimated' : 'contract'} price for each item, with all labor, materials, overhead and the contractor's fee included. Where a line
+          {costPlus
+            ? 'Each item is shown at cost for labor and materials, with nothing added. The profit margin is its own line at the end.'
+            : `Amounts are the ${estimateOnly ? 'estimated' : 'contract'} price for each item, with all labor, materials, overhead and the contractor's fee included.`} Where a line
           includes an allowance, the allowance is a set amount for the owner's selections; the final amount follows the selections made.
           {through ? ` Pricing is good through ${longDate(through)}.` : ''}
         </Text>
@@ -163,13 +194,13 @@ export function BankDocument({ project, catalog, settings, versionLabel }: Props
         {project.assumptions.trim() !== '' && (
           <View>
             <Text style={[s.h2, { marginTop: 18 }]} minPresenceAhead={40}>Scope, assumptions and exclusions</Text>
-            <Text>{bankTerms(project.assumptions)}</Text>
+            <Text>{costPlus ? project.assumptions : bankTerms(project.assumptions)}</Text>
           </View>
         )}
 
         <View wrap={false}>
           <Text style={[s.h2, { marginTop: 22 }]}>Contractor</Text>
-          <Text style={s.note}>Prepared by {c.name || 'the contractor'} for the lender's review of the construction budget for the property above.</Text>
+          <Text style={s.note}>Prepared by {c.name || 'the contractor'} {costPlus ? 'as the construction budget' : "for the lender's review of the construction budget"} for the property above.</Text>
           <View style={s.sigRow}>
             <View style={{ flex: 1 }}><View style={s.sigLine} /><Text style={s.muted}>{`${c.name || 'Contractor'}, authorized signature`}</Text></View>
             <View style={{ width: 120 }}><View style={s.sigLine} /><Text style={s.muted}>Date</Text></View>

@@ -6,7 +6,7 @@ import { roundCents } from './domain/pricing/pricing';
 import { DIVISIONS, type CatalogItem, type Project, type Settings } from './domain/types';
 import { isEstimateOnly } from './domain/estimateOnly';
 import { BankDocument } from './BankPdf';
-export type QuoteMode = 'client' | 'internal' | 'bank';
+export type QuoteMode = 'client' | 'internal' | 'bank' | 'cost';
 
 // The PDF library expects Node's Buffer when reading images. Without it, logos are silently dropped.
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer ??= Buffer;
@@ -329,6 +329,6 @@ function QuoteDocument({ mode, project, catalog, settings, versionLabel }: Quote
 }
 
 export function renderQuotePdf(props: QuoteProps): Promise<Blob> {
-  if (props.mode === 'bank') return pdf(<BankDocument project={props.project} catalog={props.catalog} settings={props.settings} versionLabel={props.versionLabel} />).toBlob();
+  if (props.mode === 'bank' || props.mode === 'cost') return pdf(<BankDocument costPlus={props.mode === 'cost'} project={props.project} catalog={props.catalog} settings={props.settings} versionLabel={props.versionLabel} />).toBlob();
   return pdf(<QuoteDocument {...props} />).toBlob();
 }
