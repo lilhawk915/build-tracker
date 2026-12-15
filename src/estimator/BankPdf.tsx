@@ -88,6 +88,7 @@ export function BankDocument({ project, catalog, settings, versionLabel, costPlu
     const own = priced.filter((l) => l.division === division);
     return { division, lines: own, amount: own.reduce((sum, l) => sum + l.amount, 0) };
   }).filter((x) => x.lines.length > 0);
+  const hasAllowance = sections.some((x) => x.lines.some((l) => l.unit === 'allowance'));
   const through = validUntil(project.date, project.validityDays);
   const contact = [c.address, c.phone, c.email, c.license ? `License ${c.license}` : ''].filter(Boolean);
   const sqft = project.kind === 'house' ? project.inputs.heatedSqft : 0;
@@ -186,8 +187,8 @@ export function BankDocument({ project, catalog, settings, versionLabel, costPlu
         <Text style={s.note}>
           {costPlus
             ? 'Each item is shown at cost for labor and materials, with nothing added. The profit margin is its own line at the end.'
-            : `Amounts are the ${estimateOnly ? 'estimated' : 'contract'} price for each item, with all labor, materials, overhead and the contractor's fee included.`} Where a line
-          includes an allowance, the allowance is a set amount for the owner's selections; the final amount follows the selections made.
+            : `Amounts are the ${estimateOnly ? 'estimated' : 'contract'} price for each item, with all labor, materials, overhead and the contractor's fee included.`}
+          {hasAllowance ? " Where a line includes an allowance, the allowance is a set amount for the owner's selections; the final amount follows the selections made." : ''}
           {through ? ` Pricing is good through ${longDate(through)}.` : ''}
         </Text>
 
