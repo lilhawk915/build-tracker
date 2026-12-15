@@ -4,6 +4,7 @@ import { FormModal } from '../../components/ui';
 import { store, useData } from '../../data';
 import { rowsToProject } from '../../estimator/convert';
 import { validUntil } from '../../estimator/domain/house/defaults';
+import { costSheetXlsx } from '../../estimator/costSheet';
 import { linesToCsv } from '../../estimator/domain/pricing/exportCsv';
 import { marginPct, priceProject } from '../../estimator/domain/pricing/resolve';
 import type { Markups, Project } from '../../estimator/domain/types';
@@ -146,6 +147,12 @@ export function EstimatePage() {
           <button className="btn" onClick={() => downloadFile(`${safeName(project.clientName || project.address)}_lines.csv`, new Blob([linesToCsv(priced.lines, priced.totals)], { type: 'text/csv' }))}>Download lines (CSV)</button>
           {isAdmin && <button className="btn" disabled={pdf.busy} onClick={() => pdf.download('internal', project, catalog, settings)}>Internal PDF</button>}
           {isAdmin && <button className="btn" disabled={pdf.busy} title="Every line at our cost with nothing added, then the profit margin at the end. Shows your profit." onClick={() => pdf.download('cost', project, catalog, settings)}>Cost + profit PDF</button>}
+          {isAdmin && <button className="btn" title="Excel sheet: every line at our cost by section, then job cost, profit and sale price. Lines can be added or removed in Excel and the totals follow. Shows your profit." onClick={() => downloadFile(`${safeName(project.clientName || project.address)}_cost_breakdown.xlsx`, new Blob([costSheetXlsx({
+            title: project.quoteNumber ? `Cost breakdown - Estimate #${project.quoteNumber}` : 'Cost breakdown',
+            clientName: project.clientName, address: project.address,
+            date: new Date(`${project.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            lines: priced.counted, totals: priced.totals, terms: project.assumptions, company: settings.company.name,
+          })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))}>Excel (cost + profit)</button>}
           {isAdmin && <button className="btn" disabled={pdf.busy} title="Every section and line at its share of the client price, profit built in. For the bank." onClick={() => pdf.download('bank', project, catalog, settings)}>Bank PDF</button>}
           {isAdmin && <button className="btn primary" disabled={pdf.busy} onClick={() => pdf.download('client', project, catalog, settings)}>{pdf.busy ? 'Making PDF…' : 'Client quote PDF'}</button>}
         </div>
